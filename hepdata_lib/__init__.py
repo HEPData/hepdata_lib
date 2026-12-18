@@ -485,8 +485,11 @@ class Table(AdditionalResourceMixin):
             thumbnail = {}
             thumbnail["description"] = "Thumbnail image file"
             thumbnail["location"] = os.path.basename(thumbnail_output_path)
-            self.additional_resources.append(image)
-            self.additional_resources.append(thumbnail)
+            # write_images can run more than once (e.g. create_files called again),
+            # so only add each entry the first time
+            for resource in (image, thumbnail):
+                if resource not in self.additional_resources:
+                    self.additional_resources.append(resource)
 
     def add_variable(self, variable):
         """

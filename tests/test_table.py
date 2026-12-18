@@ -2,7 +2,7 @@
 """Test Table."""
 import os
 import shutil
-from unittest import TestCase
+from unittest import TestCase, mock
 
 from hepdata_lib import Table, Variable, Uncertainty, helpers
 from .test_utilities import tmp_directory_name
@@ -178,6 +178,26 @@ class TestTable(TestCase):
         test_table.write_images(testdir)
         self.assertTrue(modified_time_main < os.path.getmtime(expected_main_file))
         self.assertTrue(modified_time_thumbnail < os.path.getmtime(expected_thumbnail_file))
+
+    def test_write_images_twice_no_duplicate_resources(self):
+        """Running write_images again does not list the images twice."""
+
+        def copy_file(source, destination):
+            shutil.copyfile(source, destination)
+
+        test_table = Table("Some Table")
+        some_pdf = f"{os.path.dirname(__file__)}/minimal.pdf"
+        test_table.add_image(some_pdf)
+        testdir = tmp_directory_name()
+        self.addCleanup(shutil.rmtree, testdir)
+
+        with mock.patch.object(helpers, "convert_pdf_to_png", side_effect=copy_file), \
+                mock.patch.object(helpers, "convert_png_to_thumbnail", side_effect=copy_file):
+            test_table.write_images(testdir)
+            test_table.write_images(testdir)
+
+        locations = [resource["location"] for resource in test_table.additional_resources]
+        self.assertEqual(locations, ["minimal.png", "thumb_minimal.png"])
 
     def test_add_additional_resource(self):
         """Test the add_additional_resource function."""
