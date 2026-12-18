@@ -427,8 +427,6 @@ def round_value_and_multiple_uncertainties_arrs(vals, unclists,
 
     # loop over the bins, rounding each independently
     for ipt, val in enumerate(vals):
-        # the value precision will match that of the largest error, but start with this upper bound
-        #valprecision = max(-get_number_size(val)+sig_digits_unc, sig_digits_unc)
         # get the list of uncertainty sources for the i'th val
         uncs_ipt = [ul[ipt] for ul in unclists]
         # round each error source independently with their larger component getting the target sd's
@@ -439,10 +437,10 @@ def round_value_and_multiple_uncertainties_arrs(vals, unclists,
             if not np.all(np.isnan(uprecisions)):
                 minuncprecision = np.nanmin(np.hstack((uprecisions, minuncprecision))) #< float!
         # round the value to match the precision of the largest error component
-        #valprecision = min(minuncprecision, valprecision)
-        #vals[ipt] = round(val, valprecision)
         if not np.isinf(minuncprecision):
-            vals[ipt] = round(val, int(minuncprecision))
+            # keep at least one digit of the value, also if the uncertainty is much larger
+            valprecision = -get_number_size(val)+1
+            vals[ipt] = round(val, max(int(minuncprecision), valprecision))
         elif sig_digits_val_zero_unc is not None:
             vals[ipt] = relative_round(val, sig_digits_val_zero_unc)
         # else do nothing: keep full precision

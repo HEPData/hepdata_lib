@@ -246,6 +246,27 @@ class TestHelpers(TestCase):
         self.assertTrue(unc == unc_round)
 
 
+    def test_round_value_smaller_than_uncertainty(self):
+        '''Test that at least one digit of the value is kept if the uncertainty is much larger'''
+
+        val = [4.0, 0.5, -0.0012, 0.0, 26.5345]
+        unc = [123.0, 12.3, 0.5, 12.3, 1.3456]
+        val_round = [4.0, 0.5, -0.001, 0.0, 26.5]
+        unc_round = [120.0, 12.0, 0.5, 12.0, 1.3]
+
+        # one uncertainty source
+        val_single, unc_single = list(val), list(unc)
+        round_value_and_uncertainty_arrs(val_single, unc_single, 2)
+        self.assertEqual(val_single, val_round)
+        self.assertEqual(unc_single, unc_round)
+
+        # the same uncertainty with a second source that is smaller or zero
+        val_multi, unc_multi = list(val), [list(unc), [(-0.1, 0.2), 0.0, 0.0, 0.0, 0.0]]
+        round_value_and_multiple_uncertainties_arrs(val_multi, unc_multi, 2)
+        self.assertEqual(val_multi, val_round)
+        self.assertEqual(unc_multi[0], unc_round)
+
+
     def test_file_is_outdated(self):
         '''Test behavior of file_is_outdated function'''
         with self.assertRaises(RuntimeError):
