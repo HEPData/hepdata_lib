@@ -4,6 +4,8 @@ import os
 import shutil
 from unittest import TestCase, mock
 
+import yaml
+
 from hepdata_lib import Table, Variable, Uncertainty, helpers
 from .test_utilities import tmp_directory_name
 
@@ -76,6 +78,22 @@ class TestTable(TestCase):
         with self.assertRaises(TypeError):
             test_table.write_yaml(None)
         self.doCleanups()
+
+    def test_write_yaml_slash_in_name(self):
+        """Test that a table with a slash in the name can be written."""
+        test_table = Table("dN/dy for K+/K- (0-5%)")
+        testdir = tmp_directory_name()
+        self.addCleanup(shutil.rmtree, testdir)
+
+        self.assertEqual(test_table.write_yaml(testdir), "dn-dy_for_k+-k-_(0-5%).yaml")
+        self.assertEqual(sorted(os.listdir(testdir)),
+                         ["dn-dy_for_k+-k-_(0-5%).yaml", "submission.yaml"])
+
+        # The name itself does not change
+        with open(os.path.join(testdir, "submission.yaml"), encoding="utf-8") as submission_file:
+            submission = yaml.safe_load(submission_file)
+        self.assertEqual(submission["name"], "dN/dy for K+/K- (0-5%)")
+        self.assertEqual(submission["data_file"], "dn-dy_for_k+-k-_(0-5%).yaml")
 
     def test_add_image(self):
         """Get test PDF"""

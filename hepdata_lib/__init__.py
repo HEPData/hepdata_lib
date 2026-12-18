@@ -521,7 +521,8 @@ class Table(AdditionalResourceMixin):
         if not os.path.exists(outdir):
             os.makedirs(outdir)
 
-        shortname = self.name.lower().replace(" ", "_")
+        # A slash in the name (e.g. "dN/dy") would be taken as a directory
+        shortname = self.name.lower().replace(" ", "_").replace("/", "-")
         outfile_path = os.path.join(
             outdir, f'{shortname}.yaml')
         with open(outfile_path, 'w', encoding='utf-8') as outfile:
