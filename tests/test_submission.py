@@ -3,7 +3,7 @@
 import os
 import shutil
 import string
-from unittest import TestCase
+from unittest import TestCase, skipUnless
 import tarfile
 from hepdata_lib import Submission, Table, Variable, Uncertainty
 from .test_utilities import tmp_directory_name
@@ -136,6 +136,83 @@ class TestSubmission(TestCase):
         sub.create_files(testdir)
         self.addCleanup(shutil.rmtree, testdir)
         self.assertTrue(os.path.isfile(os.path.join(testdir, "data.root")))
+
+    def test_create_files_clash_with_yaml_files(self):
+        """Resources and tables must not take the name of a YAML file written by create_files."""
+        testdir = tmp_directory_name()
+        folder = tmp_directory_name()
+        os.makedirs(folder)
+        self.addCleanup(shutil.rmtree, folder)
+        for name in ["submission.yaml", "limits_ee.yaml"]:
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                f.write("not the real file")
+
+        # A resource called submission.yaml
+        sub = Submission()
+        sub.add_table(Table("Limits ee"))
+        sub.add_additional_resource("Notes", os.path.join(folder, "submission.yaml"),
+                                    copy_file=True)
+        with self.assertRaisesRegex(ValueError, "submission.yaml"):
+            sub.create_files(testdir)
+
+        # A resource with the name of a table's YAML file
+        sub = Submission()
+        table = Table("Limits ee")
+        table.add_additional_resource("Notes", os.path.join(folder, "limits_ee.yaml"),
+                                      copy_file=True)
+        sub.add_table(table)
+        with self.assertRaisesRegex(ValueError, "limits_ee.yaml"):
+            sub.create_files(testdir)
+
+        # Two tables that get the same YAML file
+        sub = Submission()
+        sub.add_table(Table("Limits ee"))
+        sub.add_table(Table("limits ee"))
+        with self.assertRaisesRegex(ValueError, "limits_ee.yaml"):
+            sub.create_files(testdir)
+        self.assertFalse(os.path.exists(testdir))
+
+    def test_create_files_image_and_thumbnail_clash(self):
+        """The full-size image of one file must not overwrite the thumbnail of another."""
+        folder = tmp_directory_name()
+        os.makedirs(folder)
+        self.addCleanup(shutil.rmtree, folder)
+        with open(os.path.join(folder, "plot.pdf"), "w", encoding="utf-8") as f:
+            f.write("plot")
+        try:
+            os.symlink("plot.pdf", os.path.join(folder, "thumb_plot.pdf"))
+        except OSError:
+            self.skipTest("cannot make symbolic links here")
+        if not os.path.isfile(os.path.join(folder, "thumb_plot.pdf")):
+            self.skipTest("symbolic links do not work here")
+
+        # thumb_plot.pdf is the same file as plot.pdf, but its image is thumb_plot.png,
+        # which is also the thumbnail of plot.pdf
+        sub = Submission()
+        table = Table("Plots")
+        table.add_image(os.path.join(folder, "plot.pdf"))
+        table.add_image(os.path.join(folder, "thumb_plot.pdf"))
+        sub.add_table(table)
+        with self.assertRaisesRegex(ValueError, "thumb_plot.png"):
+            sub.check_output_names()
+
+    @skipUnless(os.path.normcase("A") == "a", "file names are case-sensitive here")
+    def test_create_files_names_differ_in_case(self):
+        """Where file names ignore case, Limit.png and limit.png are the same file."""
+        folder = tmp_directory_name()
+        self.addCleanup(shutil.rmtree, folder)
+        for channel, name in [("ee", "Limit.pdf"), ("mumu", "limit.pdf")]:
+            os.makedirs(os.path.join(folder, channel))
+            with open(os.path.join(folder, channel, name), "w", encoding="utf-8") as f:
+                f.write(channel)
+
+        sub = Submission()
+        for channel, name in [("ee", "Limit.pdf"), ("mumu", "limit.pdf")]:
+            table = Table(f"Limits {channel}")
+            table.add_image(os.path.join(folder, channel, name))
+            sub.add_table(table)
+        with self.assertRaisesRegex(ValueError, "(?i)limit.png"):
+            sub.check_output_names()
 
     def test_create_files_with_removal(self):
         """Test the removal of old files in create_files()"""

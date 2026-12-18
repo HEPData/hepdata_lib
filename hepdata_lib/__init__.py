@@ -353,6 +353,11 @@ class Table(AdditionalResourceMixin):
             raise ValueError("Table name must not be longer than 64 characters: " + name)
         self._name = name
 
+    @property
+    def data_file(self):
+        """Name of the YAML file the table is written to."""
+        return self.name.lower().replace(" ", "_") + ".yaml"
+
     def add_image(self, file_path, outdir=None):
         """
         Add an image file to the table.
@@ -518,9 +523,7 @@ class Table(AdditionalResourceMixin):
         if not os.path.exists(outdir):
             os.makedirs(outdir)
 
-        shortname = self.name.lower().replace(" ", "_")
-        outfile_path = os.path.join(
-            outdir, f'{shortname}.yaml')
+        outfile_path = os.path.join(outdir, self.data_file)
         with open(outfile_path, 'w', encoding='utf-8') as outfile:
             yaml.dump(table, outfile, default_flow_style=False)
 
@@ -533,7 +536,7 @@ class Table(AdditionalResourceMixin):
             submission["location"] = self.location
             if self.related_tables:
                 submission["related_to_table_dois"] = self.related_tables
-            submission["data_file"] = f'{shortname}.yaml'
+            submission["data_file"] = self.data_file
             submission["keywords"] = []
             if self.additional_resources:
                 submission["additional_resources"] = self.additional_resources
@@ -655,28 +658,38 @@ class Submission(AdditionalResourceMixin):
 
     def check_output_names(self):
         """
-        Raise a ValueError if two different source files would be written
-        to the output directory under the same name, for example
-        ``ee/limit.pdf`` and ``mumu/limit.pdf``, which both become ``limit.png``.
-        The same file may still be used in several tables.
+        Raise a ValueError if two different files would be written to the
+        output directory under the same name, for example ``ee/limit.pdf``
+        and ``mumu/limit.pdf``, which both become ``limit.png``, or an
+        additional resource called ``submission.yaml``. The same file may
+        still be used in several tables.
         """
-        sources = {}
+        claims = {}
 
-        def claim(name, source):
-            source = os.path.realpath(source)
-            if sources.setdefault(name, source) != source:
+        def claim(name, what, shared=True):
+            # normcase: on Windows "Limit.png" and "limit.png" are the same file
+            key = os.path.normcase(name)
+            if key in claims and (claims[key] != what or not shared):
+                first = claims[key][0].upper() + claims[key][1:]
                 raise ValueError(
-                    f"Files {sources[name]} and {source} would both be written as {name}"
+                    f"{first} and {what} would both be written as {name}"
                     " in the output directory. Please rename one of them."
                 )
+            claims[key] = what
 
+        def source(path):
+            return os.path.normcase(os.path.realpath(path))
+
+        claim("submission.yaml", "the submission.yaml file", shared=False)
+        for table in self.tables:
+            claim(table.data_file, f"table '{table.name}'", shared=False)
         for table in self.tables:
             for image_file in sorted(table.image_files):
                 png = os.path.splitext(os.path.basename(image_file))[0] + ".png"
-                claim(png, image_file)
-                claim("thumb_" + png, image_file)
+                claim(png, f"the image made from {source(image_file)}")
+                claim("thumb_" + png, f"the thumbnail made from {source(image_file)}")
         for location in self.files_to_copy_nested():
-            claim(os.path.basename(location), location)
+            claim(os.path.basename(location), f"the file {source(location)}")
 
     def create_files(self, outdir=".", validate=True, remove_old=False):
         """
