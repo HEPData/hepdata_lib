@@ -95,6 +95,48 @@ class TestSubmission(TestCase):
 
         self.doCleanups()
 
+    def test_create_files_same_name_different_folders(self):
+        """Files with the same name from different folders would overwrite each other."""
+        testdir = tmp_directory_name()
+        folder = tmp_directory_name()
+        for channel in ["ee", "mumu"]:
+            os.makedirs(os.path.join(folder, channel))
+            for name in ["limit.pdf", "data.root"]:
+                with open(os.path.join(folder, channel, name), "w", encoding="utf-8") as f:
+                    f.write(channel)
+        self.addCleanup(shutil.rmtree, folder)
+
+        # Images: both would become limit.png
+        sub = Submission()
+        for channel in ["ee", "mumu"]:
+            table = Table(f"Limits {channel}")
+            table.add_image(os.path.join(folder, channel, "limit.pdf"))
+            sub.add_table(table)
+        with self.assertRaisesRegex(ValueError, "limit.png"):
+            sub.create_files(testdir)
+        self.assertFalse(os.path.exists(testdir))
+
+        # Additional resources: both would be copied to data.root
+        sub = Submission()
+        for channel in ["ee", "mumu"]:
+            table = Table(f"Limits {channel}")
+            table.add_additional_resource("ROOT file", os.path.join(folder, channel, "data.root"),
+                                          copy_file=True)
+            sub.add_table(table)
+        with self.assertRaisesRegex(ValueError, "data.root"):
+            sub.create_files(testdir)
+
+        # The same file in several tables is fine
+        sub = Submission()
+        for channel in ["ee", "mumu"]:
+            table = Table(f"Limits {channel}")
+            table.add_additional_resource("ROOT file", os.path.join(folder, "ee", "data.root"),
+                                          copy_file=True)
+            sub.add_table(table)
+        sub.create_files(testdir)
+        self.addCleanup(shutil.rmtree, testdir)
+        self.assertTrue(os.path.isfile(os.path.join(testdir, "data.root")))
+
     def test_create_files_with_removal(self):
         """Test the removal of old files in create_files()"""
         testdir = tmp_directory_name()

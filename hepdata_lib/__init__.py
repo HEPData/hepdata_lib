@@ -653,6 +653,31 @@ class Submission(AdditionalResourceMixin):
             files = files + table.files_to_copy
         return files
 
+    def check_output_names(self):
+        """
+        Raise a ValueError if two different source files would be written
+        to the output directory under the same name, for example
+        ``ee/limit.pdf`` and ``mumu/limit.pdf``, which both become ``limit.png``.
+        The same file may still be used in several tables.
+        """
+        sources = {}
+
+        def claim(name, source):
+            source = os.path.realpath(source)
+            if sources.setdefault(name, source) != source:
+                raise ValueError(
+                    f"Files {sources[name]} and {source} would both be written as {name}"
+                    " in the output directory. Please rename one of them."
+                )
+
+        for table in self.tables:
+            for image_file in sorted(table.image_files):
+                png = os.path.splitext(os.path.basename(image_file))[0] + ".png"
+                claim(png, image_file)
+                claim("thumb_" + png, image_file)
+        for location in self.files_to_copy_nested():
+            claim(os.path.basename(location), location)
+
     def create_files(self, outdir=".", validate=True, remove_old=False):
         """
         Create the output files.
@@ -664,7 +689,12 @@ class Submission(AdditionalResourceMixin):
         output tar ball.
 
         If `remove_old` is True, the output directory will be deleted before recreation.
+
+        A ValueError is raised before anything is written if two different
+        files would get the same name in the output directory.
         """
+        self.check_output_names()
+
         if remove_old and os.path.exists(outdir):
             shutil.rmtree(outdir)
 
