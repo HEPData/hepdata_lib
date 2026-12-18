@@ -468,16 +468,16 @@ class Table(AdditionalResourceMixin):
             if helpers.file_is_outdated(png_output_path, image_file):
                 helpers.convert_pdf_to_png(image_file, png_output_path)
             else:
-                print(f"Full-size PNG file {png_output_path} is newer than its source file. \
-                       Remove the thumbnail file or use create_files(remove_old=True)\
-                           to force recreation.")
+                print(f"Full-size PNG file {png_output_path} is newer than its source file. "
+                      "Remove the PNG file or use create_files(remove_old=True) "
+                      "to force recreation.")
 
             if helpers.file_is_outdated(thumbnail_output_path, png_output_path):
                 helpers.convert_png_to_thumbnail(png_output_path, thumbnail_output_path)
             else:
-                print("Thumbnail PNG file {thumbnail_output_path} is newer than its source file. \
-                       Remove the thumbnail file or use create_files(remove_old=True)\
-                           to force recreation.")
+                print(f"Thumbnail PNG file {thumbnail_output_path} is newer than its source "
+                      "file. Remove the thumbnail file or use create_files(remove_old=True) "
+                      "to force recreation.")
 
             image = {}
             image["description"] = "Image file"
