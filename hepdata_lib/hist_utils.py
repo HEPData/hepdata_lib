@@ -181,8 +181,7 @@ def _make_poisson_unc_array(
     """
     if symmetric:
         if "hist_variance" not in readout.keys():
-            n_events = numpy.sqrt(readout["hist_value"])
-            unc_arr = numpy.sqrt(n_events)
+            unc_arr = numpy.sqrt(readout["hist_value"])
         else:  # Effective number of events
             _sw, _sw2 = readout["hist_value"], readout["hist_variance"]
             n_events = numpy.divide(
