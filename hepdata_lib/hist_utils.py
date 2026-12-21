@@ -181,8 +181,7 @@ def _make_poisson_unc_array(
     """
     if symmetric:
         if "hist_variance" not in readout.keys():
-            n_events = numpy.sqrt(readout["hist_value"])
-            unc_arr = numpy.sqrt(n_events)
+            unc_arr = numpy.sqrt(readout["hist_value"])
         else:  # Effective number of events
             _sw, _sw2 = readout["hist_value"], readout["hist_variance"]
             n_events = numpy.divide(
@@ -196,9 +195,12 @@ def _make_poisson_unc_array(
             )
             unc_arr = _sw * rel_unc
     else:
-        _sw, _sw2 = readout["hist_value"], readout["hist_value"]
-        if "hist_variance" in readout.keys():
-            _sw2 = readout["hist_variance"]
+        _sw = readout["hist_value"].astype(float)
+        _sw2 = (
+            readout["hist_variance"].astype(float)
+            if "hist_variance" in readout.keys()
+            else _sw
+        )
         _lo, _up = hist.intervals.poisson_interval(_sw, _sw2)
         _lo, _up = _lo - _sw, _up - _sw
         # Suppressing the NAN for zero-entry events

@@ -177,6 +177,63 @@ class TestHistUtils(TestCase):
 
         self.doCleanups()
 
+    def test_unweighted_poisson_uncertainty(self):
+        """
+        Verify poisson_sym and poisson_asym uncertainties for unweighted storages
+        (without hist_variance) match sqrt(n) and unit-weighted Weight() storage.
+        """
+        counts = np.array([0.0, 1.0, 16.0, 100.0, 10000.0])
+        expected_sym = np.sqrt(counts)
+        _lo, _up = hist.intervals.poisson_interval(counts, counts)
+        expected_asym = list(
+            zip(
+                np.nan_to_num(_lo - counts, nan=0.0),
+                np.nan_to_num(_up - counts, nan=0.0),
+            )
+        )
+
+        h_weight = hist.Hist(
+            hist.axis.Regular(len(counts), 0, len(counts), name="x"),
+            storage=hist.storage.Weight(),
+        )
+        h_weight[...] = np.stack([counts, counts], axis=-1)
+        weight_var = hist_as_variable(
+            "weighted", h_weight, uncertainty={"stat": "poisson_sym"}
+        )
+
+        for storage in (
+            hist.storage.Double(),
+            hist.storage.Int64(),
+            hist.storage.Unlimited(),
+        ):
+            h_unweighted = hist.Hist(
+                hist.axis.Regular(len(counts), 0, len(counts), name="x"),
+                storage=storage,
+            )
+            h_unweighted[...] = counts
+            var = hist_as_variable(
+                "unweighted",
+                h_unweighted,
+                uncertainty={
+                    "symmetric stat": "poisson_sym",
+                    "asymmetric stat": "poisson_asym",
+                },
+            )
+            self.assertTrue(
+                np.allclose(var.uncertainties[0].values, expected_sym)
+            )
+            self.assertTrue(
+                np.allclose(
+                    var.uncertainties[0].values,
+                    weight_var.uncertainties[0].values,
+                )
+            )
+            self.assertTrue(
+                np.allclose(var.uncertainties[1].values, expected_asym)
+            )
+
+        self.doCleanups()
+
     def test_table_generation(self):
         """
         Base table generation with base histogram
