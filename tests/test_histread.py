@@ -94,6 +94,29 @@ class TestHistUtils(TestCase):
 
         self.doCleanups()
 
+    def test_bin_order_3d(self):
+        """
+        Ensure each bin value is paired with its own axis values for a
+        histogram with more than two axes.
+        """
+        h_3d = hist.Hist(
+            hist.axis.Regular(2, 0, 2, name="x"),
+            hist.axis.Regular(3, 0, 3, name="y"),
+            hist.axis.Regular(4, 0, 4, name="z"),
+        )
+        # Bin (ix, iy, iz) holds 100 * ix + 10 * iy + iz
+        idx_x, idx_y, idx_z = np.indices((2, 3, 4))
+        h_3d[...] = 100 * idx_x + 10 * idx_y + idx_z
+
+        readout = read_hist(h_3d)
+        # Lower bin edges equal the bin indices for these axes
+        expected = (
+            100 * readout["x"]["f0"] + 10 * readout["y"]["f0"] + readout["z"]["f0"]
+        )
+        np.testing.assert_array_equal(readout["hist_value"], expected)
+
+        self.doCleanups()
+
     def test_projection_read(self):
         """
         Ensure basic readout function generates arrays with compatible
