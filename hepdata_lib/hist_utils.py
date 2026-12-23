@@ -25,13 +25,14 @@ def read_hist(histo: hist.Hist, flow: bool = False) -> Dict[str, numpy.ndarray]:
     The storage content will be returned as is, so additional uncertainty
     processing will need to be handled by the user using the return values.
     """
-    axes_entries = [_get_histaxis_array(ax, flow=flow) for ax in reversed(histo.axes)]
-    axes_entries = numpy.meshgrid(*axes_entries)
+    # "ij" indexing keeps the axis order of histo.view(), so the flattened
+    # axis values line up with the flattened bin contents for any dimension.
+    axes_entries = [_get_histaxis_array(ax, flow=flow) for ax in histo.axes]
+    axes_entries = numpy.meshgrid(*axes_entries, indexing="ij")
 
     # Getting axes return values
     readout = {
-        ax.name: axes_entries[idx].flatten()
-        for idx, ax in enumerate(reversed(histo.axes))
+        ax.name: axes_entries[idx].flatten() for idx, ax in enumerate(histo.axes)
     }
 
     # Getting the histogram return values
