@@ -233,7 +233,8 @@ class RootFileReader:
         :param branch_name: Name of branch to read.
         :type branch_name: str
 
-        :returns: list -- The values saved in the tree branch.
+        :returns: list -- One value per entry. Object branches require a
+            C++ copy constructor. Array leaves become independent NumPy arrays.
 
         """
         tree = self.tfile.Get(path_to_tree)
@@ -242,10 +243,16 @@ class RootFileReader:
         values = []
         for event in tree:
             try:
-                values.append(getattr(event, branch_name))
+                value = getattr(event, branch_name)
             except AttributeError as err:
                 msg = f"The TTree does not have a branch with name '{branch_name}'."
                 raise RuntimeError(msg) from err
+            # ROOT reuses branch buffers when it loads the next entry.
+            if hasattr(type(value), "__cpp_name__"):
+                value = type(value)(value)
+            elif hasattr(value, "shape"):
+                value = np.array(value, copy=True)
+            values.append(value)
         return values
 
     def read_limit_tree(self,
