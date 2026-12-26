@@ -250,6 +250,10 @@ class RootFileReader:
             # ROOT reuses branch buffers when it loads the next entry.
             if hasattr(type(value), "__cpp_name__"):
                 value = type(value)(value)
+                if isinstance(value, r.TH1):  # pylint: disable=no-member
+                    # The copy constructor registers histograms in the current directory.
+                    value.SetDirectory(0)
+                    r.SetOwnership(value, True)  # pylint: disable=no-member
             elif hasattr(value, "shape"):
                 value = np.array(value, copy=True)
             values.append(value)

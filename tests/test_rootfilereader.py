@@ -794,6 +794,26 @@ class TestRootFileReader(TestCase):
                 self.assertEqual([list(entry) for entry in values], expected)
                 self.assertIsInstance(values[0], entry_type)
 
+    def test_read_tree_histograms(self):
+        """Histogram copies must outlive the file that held the tree."""
+        testfile = make_tmp_root_file(testcase=self)
+        tree = ROOT.TTree("events", "")  # pylint: disable=no-member
+        spectrum = ROOT.TH1D("spectrum", "", 3, 0, 3)  # pylint: disable=no-member
+        spectrum.SetDirectory(0)
+        tree.Branch("spectrum", spectrum)
+        for count in (3, 8):
+            spectrum.SetBinContent(1, count)
+            tree.Fill()
+        tree.Write()
+        testfile.Close()
+
+        reader = RootFileReader(testfile.GetName())
+        values = reader.read_tree("events", "spectrum")
+        for value in values:
+            self.assertFalse(value.GetDirectory())
+        reader.tfile.Close()
+        self.assertEqual([value.GetBinContent(1) for value in values], [3, 8])
+
     def test_retrieve_object_failure(self):
         '''Check that retrieve_object fails the way it should.'''
         path_to_file = make_tmp_root_file(close=True, testcase=self)
